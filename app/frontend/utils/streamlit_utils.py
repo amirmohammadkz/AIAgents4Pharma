@@ -791,6 +791,60 @@ def get_response(agent, graphs_visuals, app, st, prompt):
     # Get the messages from the current state
     # and reverse the order
     reversed_messages = current_state.values["messages"][::-1]
+    
+    # === AGENT TRACE SECTION ===
+    # Collect trace information from the messages
+    trace_info = []
+    tool_call_count = 0
+    for msg in reversed_messages:
+        if isinstance(msg, HumanMessage):
+            break
+        # Capture AI messages with tool calls
+        if isinstance(msg, AIMessage):
+            if hasattr(msg, 'tool_calls') and msg.tool_calls:
+                for tool_call in msg.tool_calls:
+                    tool_call_count += 1
+                    trace_info.append({
+                        'type': 'tool_request',
+                        'step': tool_call_count,
+                        'name': tool_call.get('name', 'Unknown'),
+                        'args': tool_call.get('args', {}),
+                        'id': tool_call.get('id', '')
+                    })
+        # Capture tool responses
+        if hasattr(msg, 'name') and msg.name and not isinstance(msg, (HumanMessage, AIMessage)):
+            trace_info.append({
+                'type': 'tool_response',
+                'name': msg.name,
+                'status': msg.status if hasattr(msg, 'status') else 'success',
+                'content_preview': str(msg.content)[:200] if hasattr(msg, 'content') else ''
+            })
+    
+    # Display trace in an expander if there were tool calls
+    if trace_info:
+        with st.expander(f"🔍 Agent Execution Trace ({tool_call_count} tool calls)", expanded=False):
+            st.markdown("**Execution Flow:**")
+            
+            for i, trace in enumerate(reversed(trace_info), 1):
+                if trace['type'] == 'tool_request':
+                    st.markdown(f"**Step {trace['step']}: 🛠️ {trace['name']}**")
+                    
+                    # Format arguments nicely
+                    if trace['args']:
+                        st.json(trace['args'])
+                    else:
+                        st.caption("_No arguments_")
+                    
+                elif trace['type'] == 'tool_response':
+                    status_emoji = "✅" if trace['status'] != 'error' else "❌"
+                    st.markdown(f"{status_emoji} **Response from {trace['name']}**")
+                    if trace['content_preview']:
+                        with st.container():
+                            st.caption(f"Preview: {trace['content_preview']}")
+                
+                if i < len(trace_info):
+                    st.divider()
+    
     # Loop through the reversed messages until a
     # HumanMessage is found i.e. the last message
     # from the user. This is to display the results

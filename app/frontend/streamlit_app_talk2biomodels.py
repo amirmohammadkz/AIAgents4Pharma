@@ -316,28 +316,7 @@ with main_col2:
                 st.empty()
 
             with st.chat_message("assistant", avatar="🤖"):
-                # with st.spinner("Fetching response ..."):
                 with st.spinner():
-                    # Get chat history
-                    history = [
-                        (m["content"].role, m["content"].content)
-                        for m in st.session_state.messages
-                        if m["type"] == "message"
-                    ]
-                    # Convert chat history to ChatMessage objects
-                    chat_history = [
-                        (
-                            SystemMessage(content=m[1])
-                            if m[0] == "system"
-                            else (
-                                HumanMessage(content=m[1])
-                                if m[0] == "human"
-                                else AIMessage(content=m[1])
-                            )
-                        )
-                        for m in history
-                    ]
-
                     streamlit_utils.get_response("T2B", None, app, st, prompt)
 
         if st.session_state.get("run_id"):
